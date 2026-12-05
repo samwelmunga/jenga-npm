@@ -76,7 +76,7 @@ and shared with everyone on the project. There is no local override layer and no
 ### What is editable
 
 Editable: the integer settings of `scope-thresholds.json` (every key except `threshold_version`), of
-`playbook-config.json` (`max_composition_depth`), `dashboard-config.json` (`dashboard_port`, 50000-64999), the string and boolean settings of `audit-config.json` (every key except
+`playbook-config.json` (`max_composition_depth`), `dashboard-config.json` (`dashboard_port`, 50000-64999), `jobs.json` (`tick_minutes`, 1-60), the string and boolean settings of `audit-config.json` (every key except
 `config_version`; see the "audit-config.json" section below), and the settings of `test-config.json`: the two strings that control the
 commit-time test prompt (`commit_prompt_default`: empty, `skip`, `scoped` or `full`, empty meaning always prompt;
 `commit_scope_map_file`: a relative `.json` path, default `templates/test-scope-map.json`) and the three that set which
@@ -217,6 +217,7 @@ Everything else is shown read-only, with a pointer to where to change it:
 | Read-only key | Why, and where to edit instead |
 |---------------|--------------------------------|
 | `threshold_version`, `config_version` | Version counters: the command owns them, so a bump can never stack on a hand-set value. |
+| `jobs.json` (`entries` only) | The registered recurring jobs, each `{id, kind, ref, every_n}`; validated and edited by the jobs scripts, not by `jenga config` (see the "jobs.json" section below). |
 | `checklists.json` (`checklist_version`, `situations`, `items`) | Nested lists with their own validator: `scripts/validate-checklists.sh`; suggestions are filed through `scripts/checklist.sh`. |
 | `conventions.json` (`conventions_version`, `categories`) | The project's recorded conventions (an optional file: absent until the `j.conventions` wizard writes it, shown as `[not present]`); validated by `scripts/validate-conventions.sh`, format in `project/documentation/project-conventions.md`. |
 | `workflow.json` (`statuses`, `rapport_types`, `paths`, `agents`, `pipeline`) | Structural; see `templates/SCRUM_BOARD_SCHEMA.md` and `scripts/resolve-root.sh`, owned by `agents/scrum-master.md`. |
@@ -228,7 +229,7 @@ see `project/documentation/config-descriptors.md` for the descriptor format and 
 
 ### Version counters
 
-`scope-thresholds.json` carries `threshold_version`, while `playbook-config.json` and `audit-config.json` each carry
+`scope-thresholds.json` carries `threshold_version`, while `playbook-config.json`, `audit-config.json` and `jobs.json` each carry
 `config_version`. A successful `jenga config set` of any key in those files increments the counter by exactly 1, in the same write as the value. A
 `set` that leaves the value unchanged writes nothing and does not bump. `checklists.json` has **no** bump rule:
 `checklist_version` is pinned to the integer `1` by `scripts/validate-checklists.sh`, so a counter that must not move
@@ -498,3 +499,48 @@ bash skills/j-tidy/scripts/report.sh --print-thresholds
 - `j.tidy` — `skills/j-tidy/scripts/report.sh` (resolution order: `JENGA_TIDY_CONFIG_FILE`, then this
   file, then `templates/tidy-config.json`).
 - `j.reconcile` — indirectly, by invoking `j.tidy` as a step.
+
+---
+
+## jobs.json
+
+The recurring-jobs registry (`E107_S01_T01`): how often the tick runner wakes, and the jobs it runs on that
+beat. A generic default ships at `templates/jobs.json` (no entries); **this file is the project instance and
+replaces the shipped default whole - there is no merging**, the same arrangement as `tidy-config.json` and
+`checklists.json`. A project that registers no job simply keeps the empty `entries` list.
+
+### Fields
+
+| Key | Type | Default | Meaning |
+|---|---|---|---|
+| `config_version` | integer | `1` | Shape version and change counter. Read-only; `jenga config set jobs.tick_minutes <n>` increments it by 1 on every successful change. |
+| `tick_minutes` | integer | `15` | How often, in minutes, the installed trigger wakes the tick runner. Editable with `jenga config set jobs.tick_minutes <n>`; 1-60, so `0` and `61` are refused (exit 4). |
+| `entries` | array | `[]` | The registered jobs (schema below). Shown read-only by `jenga config`; managed by the jobs scripts, which validate every field. |
+
+### Entry schema
+
+Each element of `entries` is an object with exactly these four fields:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `id` | string | Unique, kebab-case name of the job. |
+| `kind` | string | What `ref` is. In v1 only `script` (a repo-relative path to a script) or `workflow` (a workflow id under `project/.workflows/`). |
+| `ref` | string | The script path or workflow id to run. Must resolve for the given `kind`. |
+| `every_n` | integer | Run the job every `every_n` ticks (1 or more), so it runs at most once per `every_n x tick_minutes` minutes. |
+
+Example (illustrative; not shipped):
+
+```json
+{ "id": "tidy-report", "kind": "script", "ref": "skills/j-tidy/scripts/report.sh", "every_n": 96 }
+```
+
+### Changing a value
+
+`tick_minutes` through `jenga config` (or `/jenga-config`). Entries are not editable through `jenga config`:
+the descriptor lists `entries` read-only so that the descriptor suite can see every key of the file, and its
+pointer sends you here. Hand-editing the file is possible, but increment `config_version` yourself in the same
+commit.
+
+### Consuming Skills
+
+None yet. The validator, entry script and tick runner land in `E107_S01_T02` onwards.

@@ -240,7 +240,10 @@ if (invokedPath === fileURLToPath(import.meta.url)) {
   const bootstrap = argv.includes('--bootstrap');
   const pkgFlagIndex = argv.indexOf('--package');
   const packageName = pkgFlagIndex !== -1 ? argv[pkgFlagIndex + 1] : DEFAULT_PACKAGE_NAME;
-  const positional = argv.filter((a, i) => a !== '--bootstrap' && i !== pkgFlagIndex && i !== pkgFlagIndex + 1 && !a.startsWith('--'));
+  // Exclude the `--package <name>` pair only when the flag is present: with no flag, pkgFlagIndex is -1
+  // and `i !== pkgFlagIndex + 1` would drop argv[0], silently discarding a first positional output path.
+  const isPackageArg = (i) => pkgFlagIndex !== -1 && (i === pkgFlagIndex || i === pkgFlagIndex + 1);
+  const positional = argv.filter((a, i) => a !== '--bootstrap' && !isPackageArg(i) && !a.startsWith('--'));
   const outputPath = positional[0] || DEFAULT_OUTPUT_PATH;
 
   const result = generate({ outputPath, packageName, bootstrap });

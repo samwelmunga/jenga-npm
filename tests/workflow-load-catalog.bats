@@ -256,12 +256,12 @@ run_loader() {
   assert_contains "$stderr" "validator could not run"
 }
 
-@test "the real templates/workflows/ holds .gitkeep, example-report and epic-wrap-up, each definition with its template where it has one" {
+@test "the real templates/workflows/ holds .gitkeep, example-report, epic-wrap-up and cleanup-session, each definition with its template where it has one" {
   [ -f "$REPO_ROOT/templates/workflows/.gitkeep" ]
-  run find "$REPO_ROOT/templates/workflows" -type f ! -name .gitkeep ! -name example-report.json ! -name example-report.md ! -name epic-wrap-up.json
+  run find "$REPO_ROOT/templates/workflows" -type f ! -name .gitkeep ! -name example-report.json ! -name example-report.md ! -name epic-wrap-up.json ! -name cleanup-session.json
   [ "$status" -eq 0 ]
   [ -z "$output" ]
-  # the only .json files the loader scans are the two shipped definitions
+  # the only .json files the loader scans are the three shipped definitions
   run find "$REPO_ROOT/templates/workflows" -type f -name '*.json'
-  [ "$(printf '%s\n' "$output" | sort)" = "$(printf '%s\n%s\n' "$REPO_ROOT/templates/workflows/epic-wrap-up.json" "$REPO_ROOT/templates/workflows/example-report.json")" ]
+  [ "$(printf '%s\n' "$output" | sort)" = "$(printf '%s\n%s\n%s\n' "$REPO_ROOT/templates/workflows/cleanup-session.json" "$REPO_ROOT/templates/workflows/epic-wrap-up.json" "$REPO_ROOT/templates/workflows/example-report.json")" ]
 }

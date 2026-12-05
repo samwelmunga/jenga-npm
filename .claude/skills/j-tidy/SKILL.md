@@ -38,14 +38,30 @@ case, the thresholds and the explicit non-goals — is documented in
   deletes anything; `report.sh` has no removal code in it at all.
 - **It never writes board status.** A `j.tidy` verdict is a statement about disk and git state, not
   about any task, story or epic.
-- **It is not a `SessionEnd` hook and never runs unattended.** Reaping is watched, by decision
-  (`E56_S06`'s locked decisions). Nothing here is scheduled, and unwatched deletion is an explicit
-  non-goal, not an unimplemented feature.
+- **It is not a `SessionEnd` hook, and the only unattended entry point is `--auto-safe`.** Until
+  `E107` unwatched deletion was a non-goal, a locked decision of `E56_S06`; the user reversed it
+  on 2026-11-30, narrowly (see `--auto-safe` below and section 6 of the lifecycle doc). Every other
+  path stays watched: nothing else is scheduled, `--confirm` is never run unattended, and no hook
+  calls this skill.
 - **Worktree removal always goes through `scripts/worktree-remove-guard.sh`**, and branch deletion
   always through `git branch -d`. No `git worktree remove --force` call, no use of the guard's
   override, no `-D` fallback — anywhere, under any circumstances.
 - **It is the single implementation behind two entry points**: invoked directly, and invoked as a
   step by `/reconcile`. `/reconcile` calls this skill; it does not carry a copy of the sweep.
+
+## `--auto-safe` — the one unattended mode
+
+`j.tidy --auto-safe` is the reversal of the `E56_S06` unwatched-deletion non-goal (decided by the
+user, 2026-11-30). It is a wrapper around the classifier and `reap.sh --auto`, implemented by
+the `auto-safe` script in this skill's own `scripts/` directory; read that script's header for its contract rather than
+restating it here. In short:
+
+- It is the **only** unattended entry point, and the mode the `cleanup-session` job of `E107`
+  calls. Nothing else here runs without someone watching.
+- It removes only entries the classifier verdicts `reclaimable`; a retained entry is never removed
+  by it, under any flag.
+- It **never uses `--confirm`**, has no `--force`, no `-D`, no use of the guard's override, and
+  writes no board status.
 
 ## What it covers, and why that matters
 
@@ -175,7 +191,8 @@ Never batch these. Never infer consent from an earlier "yes" to a different entr
 or from the fact that the permission system did not prompt: this task is `crucial_level: gated`,
 and a confirmation that the user did not actually give is the one failure mode that destroys work.
 If you cannot ask — a non-interactive run, say — do the `--auto` half and report the retained list
-for a human to decide later.
+for a human to decide later. Unattended use goes through `--auto-safe` (above), never through
+`--confirm`.
 
 ### 3. Report what actually happened
 

@@ -775,6 +775,59 @@ Run `scripts/validate-board.sh <path-to-board-file>` to validate epic, story, or
 
 ---
 
+## Criterion Verify Links (Task)
+
+A task criterion may say how it is checked, in a trailing parenthesised clause written once, on the board side
+(`project/documentation/test-first-rules.md`, section 7: no annotation in the test file, `test-links.json` is not the store).
+
+**The two forms.**
+
+| Form | Meaning | Example |
+|---|---|---|
+| `(verify: test <file>::<name>)` | the criterion is checked by the named test | `- [ ] The script exits 2 on an unknown flag (verify: test tests/foo.bats::"unknown flag exits 2")` |
+| `(verify: diff)` | the criterion is checked by reading the diff; no test is named; it takes no arguments | `- [ ] The skill text names the new flag (verify: diff)` |
+
+- `<file>` is a repo-relative path with no spaces. `<name>` is the test's name, written in double quotes when it
+  contains a space (`tests/foo.bats::"unknown flag exits 2"`); without a space the quotes are optional. A quoted name
+  may not itself contain a double quote.
+- **The value set is closed.** The accepted kinds are `test` and `diff`. A later story widens the set (`E101` plans the
+  same marker with a larger set); the validator holds the kinds in one list, `VERIFY_KINDS` in `scripts/validate-board.sh`,
+  and its unknown-kind error prints that list.
+
+**Where it counts.** Only on a criterion line (`- [ ]` or `- [x]`) inside the `## Acceptance Criteria` section of a
+**task** file, as the last thing on the criterion's last line (a wrapped criterion carries it on its last wrapped line).
+The word `verify:` anywhere else (description prose, story or epic files, fenced code blocks) is not a link and is never
+validated. Text inside backtick spans is ignored, so a criterion that talks about `(verify: diff)` in code formatting is
+not a link.
+
+**What `scripts/validate-board.sh` checks: form only.** A malformed clause (an unknown kind, `test` without `::<name>`,
+an empty file or name, arguments after `diff`, an unterminated quote) is an error that names the file and the line. **A
+task with no `verify:` clause at all is valid, and so is every task written before this section existed**: the validator
+is the pre-commit `block` item `board-frontmatter-valid`, so a presence rule there would refuse the commit of every
+existing behaviour task.
+
+**Behaviour tasks (enforced by the checker, not by the validator).** Whether a behaviour task carries a link is checked
+by `scripts/check-criterion-links.sh` (`E104_S02_T02`). This section is its one definition:
+
+- A **behaviour criterion** is a criterion line that names a path which the `behaviour` rows of the path-to-class table in
+  `scripts/classify-task-behaviour.sh` match. That table is the one source; this schema names it and does not copy it.
+- A **behaviour task** is a task whose `execution_scope` is written explicitly as `task` or `story` and that has at least
+  one behaviour criterion. A task with no `execution_scope` (a legacy task) is never a behaviour task, so legacy tasks are
+  not flagged. Tasks of scope `inline` and `light` are excluded (`test-first-rules.md`, section 9).
+- A behaviour task must carry `verify: test` or `verify: diff` on at least one criterion. Documentation and skill-text
+  tasks declare `verify: diff` (`test-first-rules.md`, section 9). Interface-line eligibility (`test-first-rules.md`,
+  section 8) is unchanged and not part of this rule.
+- **This is a proxy.** It reads a path named in a criterion, which exists before any work is done. The real
+  classification of finished work is `scripts/classify-task-behaviour.sh`, which classifies the files a task's commits
+  actually changed. The two differ because a criterion can name a path the task never touches, and a task can change
+  behaviour files its criteria never name; the proxy is what is knowable at breakdown and review time, the measurement is
+  what is knowable afterwards.
+
+**Backward compatibility.** Absence of `verify:` is valid, always. Agents and validators must not reject a task file
+because it lacks the clause.
+
+---
+
 ## Linking Convention
 
 - Every story file must list its parent epic ID in the `epic_id` frontmatter field.

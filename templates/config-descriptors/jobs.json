@@ -1,0 +1,34 @@
+{
+  "descriptor_version": 1,
+  "file": "jobs.json",
+  "description": "The recurring-jobs registry: how often the tick runner wakes (tick_minutes) and the job entries it runs. Entries are managed by the jobs-entry script, not by jenga config; every successful set also increments config_version.",
+  "keys": [
+    {
+      "key": "config_version",
+      "label": "Config version",
+      "type": "integer",
+      "description": "Version counter for this file; jenga config increments it on every successful set, so it is never set directly.",
+      "editable": false,
+      "pointer": "project/configs/README.md"
+    },
+    {
+      "key": "tick_minutes",
+      "label": "Tick interval (minutes)",
+      "type": "integer",
+      "description": "How often, in minutes, the installed trigger wakes the jobs tick runner (1-60). An entry's every_n counts ticks, so an entry runs every every_n x tick_minutes minutes at most.",
+      "editable": true,
+      "default": 15,
+      "min": 1,
+      "max": 60,
+      "bump_on_change": "config_version"
+    },
+    {
+      "key": "entries",
+      "label": "Entries",
+      "type": "array",
+      "description": "The registered recurring jobs, each {id, kind, ref, every_n}. Not editable through jenga config: add, edit and remove entries with the jobs-entry script, which validates every field.",
+      "editable": false,
+      "pointer": "project/configs/README.md"
+    }
+  ]
+}

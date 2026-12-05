@@ -1,0 +1,20 @@
+{
+  "id": "cleanup-session",
+  "name": "Clean Up Session",
+  "description": "The interactive counterpart of the recurring cleanup job, for use by hand in a session: first reaps the processes a finished task or forgotten scratchpad wait loops left behind (report-only first, you choose what to end), then reports and reclaims stale worktrees and branches. The hourly job does not run this playbook; it runs the cleanup-session workflow (templates/workflows/cleanup-session.json), which is unattended and model-free.",
+  "keywords": [
+    "clean up leftovers",
+    "reap and tidy",
+    "end leftover processes",
+    "reclaim stale worktrees"
+  ],
+  "examples": [
+    "clean up what my finished tasks left behind: end the leftover processes, then tidy the stale worktrees",
+    "reap the forgotten wait loops and then reclaim the old worktrees and branches",
+    "do a manual cleanup pass, looking at the leftover processes first and the stale branches second"
+  ],
+  "steps": [
+    "j-reap",
+    "j-tidy"
+  ]
+}

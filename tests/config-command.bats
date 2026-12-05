@@ -177,6 +177,35 @@ value() {
   [ "$(value playbook-config.json config_version)" -eq $((before + 1)) ]
 }
 
+@test "jobs.tick_minutes: get prints 15, a set bumps config_version and keeps entries, 0 and 61 are refused with exit 4 (E107_S01_T01)" {
+  jc get jobs.tick_minutes
+  [ "$status" -eq 0 ]
+  [ "$output" = "15" ]
+  before=$(value jobs.json config_version)
+  entries_before=$(jq -c '.entries' "$CFG/jobs.json")
+  jc set jobs.tick_minutes 30
+  [ "$status" -eq 0 ]
+  assert_contains "$output" "jobs.tick_minutes = 30 (config_version -> $((before + 1)))"
+  [ "$(value jobs.json tick_minutes)" -eq 30 ]
+  [ "$(value jobs.json config_version)" -eq $((before + 1)) ]
+  [ "$(jq -c '.entries' "$CFG/jobs.json")" = "$entries_before" ]
+  snap
+  jc set jobs.tick_minutes 0
+  [ "$status" -eq 4 ]
+  jc set jobs.tick_minutes 61
+  [ "$status" -eq 4 ]
+  unchanged jobs.json
+}
+
+@test "jobs.config_version and jobs.entries are read-only: set is refused with exit 5 and the file is untouched (E107_S01_T01)" {
+  snap
+  jc set jobs.config_version 9
+  [ "$status" -eq 5 ]
+  jc set jobs.entries '[]'
+  [ "$status" -eq 5 ]
+  unchanged jobs.json
+}
+
 @test "a set of an unchanged value succeeds without a bump and without rewriting the file" {
   snap
   current=$(value scope-thresholds.json inline_max_lines)
@@ -341,9 +370,9 @@ value() {
 
 @test "interactive: files list, pick a file by number, then a key by number, then back out with q at every level" {
   snap
-  interactive $'6\n2\nq\nq\nq'
+  interactive $'7\n2\nq\nq\nq'
   [ "$status" -eq 0 ]
-  assert_contains "$output" "6. scope-thresholds — "
+  assert_contains "$output" "7. scope-thresholds — "
   assert_contains "$output" "2. inline_max_files — Inline max files: "
   assert_contains "$output" "Select a key in scope-thresholds"
   assert_contains "$output" "New value for inline_max_files"

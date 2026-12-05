@@ -1,0 +1,12 @@
+{
+  "config_version": 1,
+  "tick_minutes": 15,
+  "entries": [
+    {
+      "id": "cleanup-session",
+      "kind": "workflow",
+      "ref": "cleanup-session",
+      "every_n": 4
+    }
+  ]
+}

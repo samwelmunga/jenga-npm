@@ -1,0 +1,31 @@
+{
+  "id": "cleanup-session",
+  "name": "Clean up session residue",
+  "description": "Unattended, model-free housekeeping that the recurring cleanup-session job runs: step one ends the forgotten scratchpad wait loops of earlier sessions (reap.sh --scratchpad --reap --json), step two removes provably-safe worktrees and branches (auto-safe.sh, the j.tidy --auto-safe entry point). Both steps are compute steps. Step independence: a failed compute step fails the whole run and skips every later step, so neither step calls its script directly; each goes through scripts/cleanup-session-step.sh, which runs the command, prints its output, records its exit code on a final 'cleanup-session-step: <step> exit=<n>' line and always exits 0, so a failing step one (including reap.sh's blind exit 4) cannot skip step two and the exit code still shows in the step output. Project directory: both scripts act on the directory the step starts in, the project root, so --project-dir and --repo are left at their defaults; --own-scratchpad is omitted because an unattended run has no invoking session whose own loops must be spared. The commands carry the node_modules/@jenga-ai/agent/ prefix, like the shipped epic-wrap-up, because a command resolves relative to the project anchor; it resolves in a consumer install, and in the framework's own source checkout through the bounded fallback of resolve-compute-command.sh, which maps that prefix onto the checkout only when no consumer package directory exists and the allow-listed roots still apply.",
+  "keywords": [
+    "cleanup session",
+    "clean up session",
+    "reap scratchpad loops",
+    "tidy worktrees"
+  ],
+  "examples": [
+    "run the cleanup-session workflow",
+    "end forgotten scratchpad loops and remove safe worktrees"
+  ],
+  "steps": [
+    {
+      "id": "reap",
+      "type": "compute",
+      "command": "node_modules/@jenga-ai/agent/scripts/cleanup-session-step.sh",
+      "args": ["reap"],
+      "timeout_seconds": 120
+    },
+    {
+      "id": "tidy",
+      "type": "compute",
+      "command": "node_modules/@jenga-ai/agent/scripts/cleanup-session-step.sh",
+      "args": ["tidy"],
+      "timeout_seconds": 420
+    }
+  ]
+}

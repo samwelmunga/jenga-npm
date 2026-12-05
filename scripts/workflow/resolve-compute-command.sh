@@ -36,6 +36,26 @@
 # directory is fine; a symlink INSIDE a root that points outside it is not.
 #
 # ---------------------------------------------------------------------------
+# SOURCE-CHECKOUT FALLBACK (E107_S04_T03)
+# ---------------------------------------------------------------------------
+# A builtin workflow names its commands with the consumer-install prefix (node_modules/@jenga-ai/agent/scripts/...),
+# which exists only in a consumer install. In the Jenga source checkout itself there is no such directory, so the
+# same command would never resolve there. The resolver therefore maps the prefix onto the anchor, and ONLY when all
+# three hold:
+#   a. the command starts with the literal prefix node_modules/@jenga-ai/agent/ ;
+#   b. $ANCHOR/node_modules/@jenga-ai/agent is absent (not a directory, not even a symlink), so a real consumer
+#      layout, which has that directory, is never affected and keeps the consumer-install meaning ;
+#   c. the anchor IS the Jenga source checkout: this script's own package root (two directories above
+#      scripts/workflow/, taken from lib.sh's location, never from an environment variable) is the anchor itself.
+#      An installed package lives under node_modules/, and a project that merely uses the framework has another
+#      anchor, so neither qualifies.
+# The remapped candidate ($ANCHOR/<command without the prefix>) then goes through the SAME checks as any other:
+# existence, symlink resolution and confinement. The fallback adds NO allow-listed root: the remapped file must still
+# land under scripts/, skills/<name>/scripts/ or the workflows scripts directory of that same anchor, so
+# node_modules/@jenga-ai/agent/templates/x.sh and a symlink leaving the roots are rejected exactly as before. The
+# character, absolute-path and '..' checks run before any remapping.
+#
+# ---------------------------------------------------------------------------
 # CHECKS, in this order (each failure has its own message)
 # ---------------------------------------------------------------------------
 #   6  empty string
@@ -117,6 +137,26 @@ _cc_under() {
   [ "${1#"$2"/}" != "$1" ]
 }
 
+_CC_PKG_PREFIX="node_modules/@jenga-ai/agent/"
+
+# True when command $1 qualifies for the source-checkout fallback (see the header): it carries the consumer-install
+# prefix, the anchor has no consumer package directory, and the anchor is this script's own package root (the Jenga
+# source checkout). Uses the global ANCHOR. Never consults the environment beyond what resolve-root.sh already did.
+_cc_source_checkout_fallback() {
+  local pkgdir selfroot realanchor
+  case "$1" in
+    "$_CC_PKG_PREFIX"?*) ;;
+    *) return 1 ;;
+  esac
+  pkgdir=$(workflow_consumer_pkg_dir "$ANCHOR") || return 1
+  if [ -e "$pkgdir" ] || [ -L "$pkgdir" ]; then
+    return 1
+  fi
+  selfroot=$(_cc_realdir "$_CC_DIR/../..") || return 1
+  realanchor=$(_cc_realdir "$ANCHOR") || return 1
+  [ "$selfroot" = "$realanchor" ]
+}
+
 # True when real file path $1 is inside an allow-listed root. Uses the globals ANCHOR and WFDIR.
 _cc_confined() {
   local real="$1" base d rest after pkgdir
@@ -187,6 +227,9 @@ _cc_main() {
   }
 
   cand="${ANCHOR%/}/$cmd"
+  if _cc_source_checkout_fallback "$cmd"; then
+    cand="${ANCHOR%/}/${cmd#"$_CC_PKG_PREFIX"}"
+  fi
 
   # 4: existence (a dangling symlink or a symlink loop does not exist)
   [ -e "$cand" ] || _cc_reject "command does not exist or is not a regular file ('$cmd')"

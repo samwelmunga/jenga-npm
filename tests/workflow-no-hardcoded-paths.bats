@@ -19,7 +19,7 @@
 #     @jenga-ai/agent scope) on a non-comment line. lib.sh is the one place that fallback lives.
 #
 # Known exemptions to Rule C (see KNOWN_FALLBACK_COPIES below and the E80_S01_T07 summary): step-skill.sh and
-# verify-output.sh (both landed under E80_S03) each still carry their own copy of the consumer-install fallback.
+# verify-output.sh (both landed under E80_S03) and resolve-compute-command.sh each still carry their own copy of the consumer-install fallback.
 # They are listed by name, so the rule is NOT weakened for any other script, present or future. A staleness
 # test fails once an exempt script stops naming the path, forcing the exemption to be deleted.
 #
@@ -31,7 +31,7 @@ REPO_ROOT="$(cd "$(dirname "$BATS_TEST_FILENAME")/.." && pwd)"
 WF_DIR="$REPO_ROOT/scripts/workflow"
 
 # Scripts allowed to name the consumer-install package path themselves (Rule C), until moved onto lib.sh.
-KNOWN_FALLBACK_COPIES="step-skill.sh verify-output.sh"
+KNOWN_FALLBACK_COPIES="step-skill.sh verify-output.sh resolve-compute-command.sh"
 
 # Prints "<file>:<line>:<text>" for each non-comment line of $1 that contains the literal $2. Prints nothing when
 # the file is clean. Always returns 0; callers assert on the output.

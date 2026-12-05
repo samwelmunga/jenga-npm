@@ -27,6 +27,8 @@ Usage:
   jenga doctor    Scan .agents/ and .claude/ for orphaned package files and clean up
                   interactively (alias: jenga clean). Add --dry-run to preview only.
   jenga config    List and edit Jenga settings (also: config get|set <file>.<key> [value])
+  jenga jobs      Guided setup of the recurring job: show its state, add the cleanup-session entry and
+                  install the system trigger (also: jobs status, jobs --dry-run)
   jenga progress  Show board progress in the terminal (colour on; see also: jenga progress --help)
   jenga dashboard start [--port <n>] [--api-only]
                   Start the project dashboard API and UI (--api-only serves the API
@@ -87,6 +89,11 @@ async function main() {
     case "config": {
       const { runConfig } = await import("../lib/commands/config.js");
       await runConfig(args);
+      break;
+    }
+    case "jobs": {
+      const { runJobs } = await import("../lib/commands/jobs.js");
+      await runJobs(args);
       break;
     }
     case "progress": {

@@ -288,10 +288,11 @@ Not every step needs a model. The `jenga` binary installed with the package (`je
 | `jenga status` | Show router status and the active skill session. Warns when the project is out of step with the installed version (see [After upgrading](#after-upgrading)). |
 | `jenga sync` | Bring `.claude/`, `.agents/`, the Copilot files and the Jenga block in `CLAUDE.md` and `AGENTS.md` in line with the installed version. Non-interactive; run it after upgrading. `--dry-run` previews and writes nothing. |
 | `jenga config` | List and edit `project/configs/*.json` — interactively, or `jenga config get\|set <file-id>.<key> [value]`. A successful `set` bumps that file's version counter. |
+| `jenga jobs` | Guided setup of the recurring job — shows its state, offers to add the `cleanup-session` entry and to install the system trigger (launchd or cron). `jenga jobs status` is read-only; `--dry-run` shows the plan and writes nothing. The installer asks for its own typed `yes`; the wizard never answers it. |
 | `jenga dashboard start\|open` | Start the dashboard API (`--port <n>` or `JENGA_API_PORT`, a busy explicit port fails; otherwise the first free port from 3001 is bound and printed; `--serve-app` also serves the built UI), or health-check it and open it in your browser. |
 | `jenga doctor` (alias: `jenga clean`) | Scan `.agents/` and `.claude/` for orphaned package-owned files left behind by an upgrade, preview them, and delete only on confirmation. `--dry-run` previews only. Also warns on version or skills-list drift, like `jenga status`. |
 
-Same principle that pushes skill logic into scripts rather than prompts: editing a config key is a fixed sequence with one correct answer. `jenga config set` validates and writes through code, so a settings change can't be left half-applied — which is why it's a command, not a `j.<name>` skill.
+Same principle that pushes skill logic into scripts rather than prompts: editing a config key is a fixed sequence with one correct answer. `jenga config set` validates and writes through code, so a settings change can't be left half-applied — which is why it's a command, not a `j.<name>` skill. `jenga jobs` follows the same principle: it drives the existing job scripts as plain code, with no model call.
 
 > 📖 **Settings reference:** `project/configs/README.md` · **`jenga doctor`'s ownership heuristic:** `project/documentation/distribution.md`
 

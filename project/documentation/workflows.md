@@ -1012,6 +1012,35 @@ The framework repo's own variant, `epic-wrap-up-framework` in `project/.workflow
 `j.dev-done` and uses root-relative commands. It has a different id because a builtin wins over a project definition
 with the same id. <!-- check-doc-refs: ignore -->
 
+### Shipped builtin: `cleanup-session`
+
+`templates/workflows/cleanup-session.json` is the builtin the recurring `cleanup-session` job runs (`E107_S04`). It
+has two `compute` steps and no inputs, so `jobs-tick.sh` can run it with no model and no user:
+
+| Step | What it runs |
+|---|---|
+| `reap` | `skills/j-reap/scripts/reap.sh --scratchpad --reap --json`: ends the forgotten scratchpad wait loops of earlier sessions. |
+| `tidy` | `skills/j-tidy/scripts/auto-safe.sh`: removes provably-safe worktrees and branches (the `j.tidy --auto-safe` entry point). |
+
+- **Step independence goes through a wrapper.** A failed compute step fails the whole run and skips every later step
+  (`scripts/workflow/run-compute.sh`), and a step that must not skip its successor cannot be allowed to fail. Both
+  steps therefore call `scripts/cleanup-session-step.sh <reap|tidy>`, which runs the underlying script through `bash`,
+  prints its output, records its exit code on a last `cleanup-session-step: <step> exit=<n>` line and always exits 0. A
+  failing `reap` (including `reap.sh`'s blind exit 4) cannot skip `tidy`, and the code still shows in the step output.
+  The wrapper is also what makes `auto-safe.sh` runnable: a compute `command` must be an executable file, and
+  `auto-safe.sh` is not one.
+- **Project directory.** Both scripts act on the directory the step starts in (the project anchor), so `--project-dir`
+  and `--repo` are left at their defaults. `--own-scratchpad` is omitted: an unattended run has no invoking session
+  whose own loops must be spared.
+- **Step timeouts.** `reap` 120 s and `tidy` 420 s (`auto-safe.sh` keeps its own 300 s budget), inside the job tick's
+  default 600 s entry timeout.
+- **Its compute commands carry the `node_modules/@jenga-ai/agent/` prefix**, like `epic-wrap-up`, so the builtin
+  resolves in a consumer install. In a checkout of the framework it resolves only where that package directory exists
+  under the anchor; a framework-local run needs a variant under a different id or that directory present. <!-- check-doc-refs: ignore -->
+- **Coverage.** `tests/cleanup-session-workflow.bats` checks the definition, the wrapper (stubbed underlying scripts,
+  nothing is signalled or removed), resolution in a copied consumer layout and through the repository, and a real
+  engine run in which a failing `reap` leaves `tidy` to run.
+
 ### Project workflow: `deploy-public` (the checkout never moves)
 
 The framework repo's private `deploy-public` workflow ships a picked set of commits to the public mirror: it resolves

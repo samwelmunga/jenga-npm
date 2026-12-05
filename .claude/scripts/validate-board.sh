@@ -222,6 +222,11 @@ ID_PATTERNS = {
 
 ASSIGNEES = {"developer", "tester", "scrum-master"}
 
+# E104_S02_T01. The kinds a `(verify: <kind> ...)` clause on a task criterion line may name. This tuple is the ONE
+# place the accepted kinds are held: the unknown-kind error below prints it, so widening the set (E101 plans a larger
+# one) is a one-line change here plus the schema text. See "Criterion Verify Links" in templates/SCRUM_BOARD_SCHEMA.md.
+VERIFY_KINDS = ("test", "diff")
+
 def split_comment(value: str) -> str:
     if "#" in value:
         return value.split("#", 1)[0].rstrip()
@@ -487,6 +492,145 @@ def assert_parses_as_yaml(lines: list[str], source: Path) -> None:
             )
         seen.add(key)
 
+# --- E104_S02_T01: form check of the `(verify: ...)` clause on a task criterion line --------------------------------
+# FORM ONLY. A file with no clause is valid, always: this script is the pre-commit `block` item
+# board-frontmatter-valid, so a presence rule here would refuse the commit of every existing behaviour task. The
+# presence rule for behaviour tasks lives in the checker (scripts/check-criterion-links.sh), not here.
+#
+# Where a clause counts: a criterion line (`- [ ]` / `- [x]`) inside `## Acceptance Criteria` of a TASK file, as the
+# last thing on the criterion's last line (a wrapped criterion ends on its last wrapped line). Text inside backtick
+# spans, fenced code blocks, and everything outside that section is never read as a clause.
+
+CRITERION_LINE_RE = re.compile(r"^\s*[-*+]\s+\[[ xX]\](\s|$)")
+LIST_ITEM_RE = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s")
+FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})")
+HEADING_RE = re.compile(r"^(#{1,6})\s+(.*?)\s*#*\s*$")
+BACKTICK_SPAN_RE = re.compile(r"(`+)(.+?)\1", re.DOTALL)
+
+def mask_code_spans(text: str) -> str:
+    """Blank out backtick spans (keeping newlines and length) so a clause inside code formatting is not read."""
+    return BACKTICK_SPAN_RE.sub(lambda m: re.sub(r"[^\n]", " ", m.group(0)), text)
+
+def verify_clause_problem(body: str):
+    """Return None when the text between '(verify:' and its closing ')' is well formed, else a short reason."""
+    body = body.strip()
+    if not body:
+        return f"missing kind (accepted: {', '.join(VERIFY_KINDS)})"
+    parts = body.split(None, 1)
+    kind, rest = parts[0], (parts[1].strip() if len(parts) > 1 else "")
+    if kind not in VERIFY_KINDS:
+        return f"unknown kind '{kind}' (accepted: {', '.join(VERIFY_KINDS)})"
+    if kind == "diff":
+        return f"'diff' takes no arguments, got '{rest}'" if rest else None
+    # kind == "test": <file>::<name>
+    if "::" not in rest:
+        return "'test' needs '<file>::<name>' (a repo-relative file, '::', then the test name)"
+    file_part, name = rest.split("::", 1)
+    if not file_part:
+        return "'test' has an empty file before '::'"
+    if re.search(r"\s", file_part):
+        return f"'test' file '{file_part}' contains a space (the file is a repo-relative path with no spaces)"
+    if name.startswith('"'):
+        if len(name) < 2 or not name.endswith('"'):
+            return "unterminated double quote in the test name"
+        inner = name[1:-1]
+        if not inner.strip():
+            return "'test' has an empty name"
+        if '"' in inner:
+            return "the test name contains a double quote (not allowed inside the quoted name)"
+        return None
+    if not name:
+        return "'test' has an empty name after '::'"
+    if re.search(r"\s", name):
+        return f"'test' name '{name}' contains a space and must be written in double quotes"
+    if '"' in name:
+        return "stray double quote in the test name"
+    return None
+
+def find_verify_clause(masked_line: str):
+    """Locate a clause that is the last thing on the line. Returns (body, closed) or None.
+
+    A clause starts at '(verify:' and ends at the first ')' outside double quotes; it counts only when nothing but
+    whitespace follows that ')'. An unterminated quote whose line still ends in ')' is a clause attempt (closed=False),
+    so a half-typed name is reported rather than silently ignored. Anything else, e.g. a clause followed by more
+    prose, is not a clause.
+    """
+    stripped = masked_line.rstrip()
+    start = 0
+    while True:
+        at = stripped.find("(verify:", start)
+        if at < 0:
+            return None
+        body_start = at + len("(verify:")
+        in_quote = False
+        close = -1
+        for k in range(body_start, len(stripped)):
+            ch = stripped[k]
+            if ch == '"':
+                in_quote = not in_quote
+            elif ch == ")" and not in_quote:
+                close = k
+                break
+        if close >= 0:
+            if close == len(stripped) - 1:
+                return stripped[body_start:close], True
+        elif in_quote and stripped.endswith(")"):
+            return stripped[body_start:-1], False
+        start = at + 1
+
+def validate_verify_links(source: Path, lines: list[str], body_start: int):
+    """Form-check every `(verify: ...)` clause on a criterion line of the `## Acceptance Criteria` section."""
+    errors = []
+    in_fence = None
+    in_section = False
+    criterion_start = None
+    criterion_lines = []
+
+    def flush():
+        nonlocal criterion_start, criterion_lines
+        if criterion_start is None:
+            return
+        masked = mask_code_spans("\n".join(criterion_lines))
+        last_index = masked.count("\n")
+        found = find_verify_clause(masked.split("\n")[-1])
+        if found is not None:
+            problem = verify_clause_problem(found[0]) if found[1] else "unterminated double quote in the test name"
+            if problem:
+                errors.append(f"{source}:{criterion_start + last_index + 1}: malformed verify clause: {problem}")
+        criterion_start = None
+        criterion_lines = []
+
+    for index in range(body_start, len(lines)):
+        line = lines[index]
+        fence = FENCE_RE.match(line)
+        if in_fence is not None:
+            if fence and fence.group(1)[0] == in_fence[0] and len(fence.group(1)) >= len(in_fence):
+                in_fence = None
+            continue
+        if fence:
+            flush()
+            in_fence = fence.group(1)
+            continue
+        heading = HEADING_RE.match(line)
+        if heading and len(heading.group(1)) <= 2:
+            flush()
+            in_section = len(heading.group(1)) == 2 and heading.group(2).strip().lower() == "acceptance criteria"
+            continue
+        if not in_section:
+            continue
+        if CRITERION_LINE_RE.match(line):
+            flush()
+            criterion_start = index
+            criterion_lines = [line]
+        elif criterion_start is not None and line.strip() and not LIST_ITEM_RE.match(line) and not heading:
+            criterion_lines.append(line)
+        else:
+            flush()
+    flush()
+
+    if errors:
+        raise ValueError("\n❌ ".join(errors))
+
 def validate_file(source: Path):
     text = source.read_text(encoding="utf-8")
     frontmatter_lines = extract_frontmatter(text, source)
@@ -554,6 +698,9 @@ def validate_file(source: Path):
         assigned_to = data.get("assigned_to", "")
         if assigned_to and assigned_to not in ASSIGNEES:
             raise ValueError(f"{source}: assigned_to must be one of: developer, tester, scrum-master")
+
+        # E104_S02_T01: form check of any (verify: ...) clause on a criterion line. Absence is always valid.
+        validate_verify_links(source, text.splitlines(), len(frontmatter_lines) + 2)
 
     print(f"✅ {source}: board frontmatter valid ({item_type})")
 

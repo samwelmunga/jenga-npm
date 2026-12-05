@@ -166,6 +166,7 @@ This is the whole point of the skill's containment: `j.check-in` resolves a find
 | Open rapports (not `*.IGNORE.md`) | **scrum-master** | `rapport_review` is its trigger type |
 | `F5` / `F6` board-vs-reality disagreement | **scrum-master** for the `status_review` judgment, then **`j.reconcile`** for the actual demote/promote | The scrum-master decides, `j.reconcile` repairs; do not merge the two |
 | Stale worktrees | **`j.reconcile`** | It already merges orphaned worktree branches |
+| `F2` processes left in a completed task's worktree | **`j.reap <task id>`** | It owns ending that residue, report-first; `j.check-in` only points at it |
 | Worktree **removal** | **nobody, via this skill** | `scripts/worktree-remove-guard.sh` and the `WorktreeRemove` hook own it and already hard-block on this exact condition |
 | Other sessions' slot files | **report-only** | Both `scripts/acquire-concurrency-slot.sh` and `scripts/release-concurrency-slot.sh` state in their headers that they never read or write a counter file for any session other than their own |
 | `F13` liveness undeterminable | **report-only** | The script could not determine liveness; there is nothing to act on, only something to disclose |
@@ -221,8 +222,11 @@ Actionable, and deliberately narrow.
     What would you like to do?
     1. Leave it alone — report only (recommended)
     2. Show me the processes (PIDs and commands)
-    3. Note it for later with j.todo
-    4. Other (describe below)
+    3. Hand off to j.reap E69_S04_T03 (reports first; ending anything is its separate --reap mode)
+    4. Note it for later with j.todo
+    5. Other (describe below)
+
+**Ending the residue belongs to `j.reap <task id>`, not to this skill.** Option 3 only invokes it for that one task id and stops; `j.check-in` neither signals a process nor calls `TaskStop` for an `F2` finding. What `j.reap` ends, what it retains and how it reports are its own rules (`skills/j-reap/SKILL.md`); do not restate them here. The `TaskStop` second-prompt rule for a *running* stalled agent (`### 5.3`) is unchanged and does not apply to `F2`.
 
 **There is no worktree-removal option here, by design.** This finding is precisely the 2026-08-25 incident class recorded in `E37`'s Purpose and in `scripts/check-worktree-liveness.sh`'s header: a completed agent's orphaned shell loops had their cwd deleted out from under them. `scripts/worktree-remove-guard.sh` and the `WorktreeRemove` hook already own that path and already hard-block on exactly this condition. Offering removal here would either duplicate that guard or invite an override of it. **Do not add one, and do not route around the hook if the user asks.** Point them at the guard instead.
 
@@ -299,4 +303,5 @@ When nothing is in flight, say so plainly in one line and point at `j.status` fo
 - Per CLAUDE.md's Skill Implementation Principle, every deterministic step here — gathering evidence from the six on-disk sources, joining it, computing idle times and TTL ages, and deciding which finding codes apply — lives in `scripts/collect-liveness.sh`, not in this file. What stays here is judgment: how to render, what to offer, and when to delegate.
 - Idle-warn (20 minutes) and stall (45 minutes) thresholds are hardcoded in the collector in this scope, with a code comment naming their future config keys. **The stall threshold must not be lowered**: session `tester-E69_S06-bundle` logged nothing between `22:58:05Z` and `23:20:17Z` — 22 minutes of total silence from a perfectly healthy tester running test suites.
 - The agent-to-board join relies on `j.do` naming each background subagent after the board id of the unit it is executing (`E44_S05_T03`). That name is load-bearing, not cosmetic.
+- **Follow-up (`E44_S14_T02`, deliberately not done): surfacing `scratchpad_loop_stalled_reaped` events.** `j.reap --scratchpad --reap` appends one such event for each proven-stalled wait loop it ends, and the host session tells the user at once from the `STALLED-LOOP-REAPED` report line. Reading those events back in this report was left out because it is not a small change: the collector would need a new finding code and a rendering rule (`assets/output_format.md`, the `tests/checkin-liveness.bats` shape checks), and the event's `session_id` is the scratchpad session id, which is not the collector's `session_id` (its probe order differs, see the `session_key` note in `### 4`), so "this session's events" has no reliable join without first deciding how a session identity maps to a scratchpad id. Do that in its own story.
 - **Why "is the Tester still verifying?" is not a `j.check-in` finding (`E89_S06_T16`, decision recorded).** `j.check-in` answers whether an agent is alive, and it is read-only and run by choice, so a merge guard living only here would depend on an agent choosing to run it. The merge-time question is answered where the merge happens: `scripts/verification-running.sh` (a fresh tester concurrency slot for the task), enforced by `scripts/merge-task-into-perceived-branch.sh` (exit `8`) and backed by the `pre-reconcile` item `no-tester-verifying-merge-target`. The one overlap is the stale slot: a held slot older than `slot_ttl_minutes` is ignored by that script, and a Tester that is no longer alive is `j.check-in`'s `F1`/`F2` territory.

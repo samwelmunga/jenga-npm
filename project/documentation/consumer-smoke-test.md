@@ -187,6 +187,32 @@ the client's own entries and every previously active requirement alone, and to r
   covered only by bats and by the probes in `consumer-smoke-after-sync.sh`; a `--help` run proves start-up, not a pipeline body.
   Detail in `skill-authoring.md`, "The execution phase of `j.smoke-test`".
 - The scrubbed environment and the fixture sandbox (stub `PATH`, `git` wrapper, local bare `origin`) are not an OS sandbox and not hermetic.
+- **`jenga jobs` (`E107_S06_T07`): verified locally only down to the no-terminal plan and a stubbed installer.**
+  What `tests/jobs-consumer-install.bats` proves: a real `npm pack --ignore-scripts`, extracted into
+  `<consumer>/node_modules/@jenga-ai/agent/` with no `scripts/` of its own at the consumer root, contains
+  `lib/commands/jobs.js`, `bin/jenga.js`, `scripts/jobs-entry.sh`, `jobs-install.sh`, `jobs-tick.sh`, `validate-jobs.sh`,
+  `resolve-root.sh`, `templates/jobs.json`, what those scripts call in turn (`with-lock.sh`, `events-append.sh`, the
+  `scripts/workflow/` engine) and the `cleanup-session` entry's workflow, step wrapper, j-reap and j-tidy scripts and
+  playbook; that `jenga --help` lists `jobs`; that `jenga jobs status` and `jenga jobs --dry-run` exit 0 and write
+  nothing; that the wizard with no terminal prints the `node_modules/@jenga-ai/agent/scripts/jobs-install.sh --install`
+  command and installs nothing; that `jenga jobs status` exits 5 without `jobs-tick.sh` (so that file has to ship); and
+  that `.publicignore` blocks none of these files nor the tests that exercise them. `launchctl` and `crontab` are stubs
+  there (PATH and the installer's `JENGA_JOBS_INSTALL_*` seams), and the suite has no pseudo-terminal.
+  **Not verified locally, and not built a local substitute for:** that the interactive install, run from a consumer
+  install, registers a real trigger with the user's own `launchctl` or `crontab` (the plist is written, bootstrapped and
+  confirmed loaded; the crontab block is written and read back); that the registered trigger then actually fires `jobs-tick.sh`
+  and the `cleanup-session` workflow from `node_modules`; and the wizard's interactive prompts on a real terminal.
+  **Stage smoke test coverage: read on 2026-12-01 and found not to cover `jenga jobs`.** The `deploy-stage` workflow's
+  `st_test` step (`project/.workflows/scripts/st-test-run.sh`) installs the staged tarball into `../st-test`, runs the
+  postinstall, checks `.jenga-version`, runs the skill smoke test (a `SKIP` in the public tree), the two
+  `populate-knowledge-graph.*.test.js` and the consumer's own `npm test` (`vitest run` in st-test); none of these calls the
+  `jenga` command, `jenga jobs` or `jobs-install.sh`, and a bounded search of `../st-test` found no reference to them. The
+  steps after it (mock board, `j.dashboard-share`, `j.status`) are skills, not `jenga` commands, and were read only as their
+  invoke strings in `deploy-stage.json`. The public repo's `mirror-staging-gate` runs the full bats suite on the mirror tree
+  (so `tests/jobs-consumer-install.bats`, with its stubs, runs there) and a `pack-smoke` job that only checks the postinstall
+  mirrored `skills/jenga/SKILL.md` and `.jenga-version`. So the real-trigger path above rests on no automated check
+  anywhere; do not rely on the stage smoke test for it. A manual run of `jenga jobs` from a consumer install (st-test is
+  one) is the only way to confirm it, and it was not done here.
 
 ## Shipping
 

@@ -183,9 +183,19 @@ prompted this work must read as a crossed ceiling, not as normal.
 
 ## 6. Explicit non-goals
 
-- **Unwatched deletion.** `j.tidy` is not a `SessionEnd` hook, is not scheduled, and has no
-  background mode. Reaping happens while someone is watching, by decision (`E56_S06`'s locked
-  decisions). This is a non-goal, not an unimplemented feature; do not add a hook that calls it.
+- **Unwatched deletion — reversed on 2026-11-30, narrowly.** Until `E107`, `j.tidy` was not a
+  `SessionEnd` hook, was not scheduled and had no background mode, and unwatched deletion was a
+  non-goal: a locked decision of `E56_S06`, taken because a classifier false positive destroys
+  unmerged work that exists nowhere else. **On 2026-11-30 the user decided to reverse that
+  decision**, for the `cleanup-session` job of `E107`. The reasoning above did not go away; it is
+  now the reason the reversal is as narrow as it is. Exactly what the reversal permits: an
+  explicit `--auto-safe` mode, and only that, which classifies without a disk pass (`--no-disk`),
+  holds a non-blocking lock and a time budget, and removes **only entries the classifier verdicts
+  `reclaimable`**, through `scripts/worktree-remove-guard.sh` and `git branch -d`, via the
+  existing `reap.sh --auto` path. Everything the classifier retains stays, exactly as before, for a
+  human to decide. What is **still** a non-goal: unattended `--confirm` (a retained entry is never
+  removed without a person's answer), a `--force` path (next bullet), writing board status (below),
+  and a `SessionEnd` hook calling `j.tidy`.
 - **A `--force` path.** There is deliberately no way to overrule the remove guard or `git branch
   -d` from inside this skill. If the guard is wrong about a specific path, that is a conversation
   about that path, held by a human, using the guard's own documented override — not something this

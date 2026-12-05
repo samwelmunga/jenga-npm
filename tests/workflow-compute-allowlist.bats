@@ -430,3 +430,156 @@ assert_rejected() {
   [ "$status" -eq 1 ]
   [ -z "$output" ]
 }
+
+# ---- source-checkout fallback (E107_S04_T03) ----------------------------------------------------------------
+# A builtin workflow names its commands node_modules/@jenga-ai/agent/...; in the Jenga source checkout that
+# directory does not exist. The resolver maps the prefix onto the anchor only when the command carries the prefix,
+# the anchor has no consumer package directory AND the anchor is the checkout the resolver itself lives in. The
+# fixture below is a miniature source checkout: copies of the resolver, lib.sh and resolve-root.sh inside $ROOT.
+
+# Turns $ROOT into a source-layout fixture: the resolver lives in $ROOT/scripts/workflow, so its package root IS $ROOT.
+make_source_layout() {
+  mkdir -p "$ROOT/scripts/workflow" "$ROOT/templates"
+  cp "$REPO_ROOT/scripts/workflow/resolve-compute-command.sh" "$REPO_ROOT/scripts/workflow/lib.sh" "$ROOT/scripts/workflow/"
+  cp "$REPO_ROOT/scripts/resolve-root.sh" "$ROOT/scripts/resolve-root.sh"
+  SRC_SCRIPT="$ROOT/scripts/workflow/resolve-compute-command.sh"
+}
+
+# Like resolve, but runs the fixture's own copy of the resolver, anchored at ${1:-$ROOT}.
+resolve_src() {
+  local anchor="$ROOT"
+  if [ "${1:-}" = "--anchor" ]; then anchor="$2"; shift 2; fi
+  run --separate-stderr env JENGA_PROJECT_ROOT="$anchor" "$BASH_BIN" "$SRC_SCRIPT" "$@"
+}
+
+@test "fallback: in a source checkout a prefixed scripts/ command resolves to the checkout's own scripts/" {
+  make_source_layout
+  make_script scripts/step.sh
+  resolve_src node_modules/@jenga-ai/agent/scripts/step.sh
+  [ "$status" -eq 0 ] || { echo "stderr=[$stderr]"; return 1; }
+  [ "$output" = "$RROOT/scripts/step.sh" ]
+  [ -z "$stderr" ]
+}
+
+@test "fallback: a prefixed skills/<name>/scripts/ command resolves in a source checkout" {
+  make_source_layout
+  make_script skills/demo/scripts/s.sh
+  resolve_src node_modules/@jenga-ai/agent/skills/demo/scripts/s.sh
+  [ "$status" -eq 0 ]
+  [ "$output" = "$RROOT/skills/demo/scripts/s.sh" ]
+}
+
+@test "fallback: the unprefixed form still resolves in a source checkout (unchanged)" {
+  make_source_layout
+  make_script scripts/step.sh
+  resolve_src scripts/step.sh
+  [ "$status" -eq 0 ]
+  [ "$output" = "$RROOT/scripts/step.sh" ]
+}
+
+@test "fallback: the resolver never runs the remapped file" {
+  make_source_layout
+  make_script scripts/step.sh
+  resolve_src node_modules/@jenga-ai/agent/scripts/step.sh
+  [ "$status" -eq 0 ]
+  [ ! -e "$MARKER" ]
+}
+
+@test "fallback: a real consumer layout (package directory present) is unaffected and takes precedence" {
+  make_source_layout
+  make_script scripts/step.sh
+  make_script node_modules/@jenga-ai/agent/scripts/step.sh
+  resolve_src node_modules/@jenga-ai/agent/scripts/step.sh
+  [ "$status" -eq 0 ]
+  [ "$output" = "$RROOT/node_modules/@jenga-ai/agent/scripts/step.sh" ]
+}
+
+@test "fallback: with the package directory present, a prefixed command missing from it is NOT remapped" {
+  make_source_layout
+  make_script scripts/only-in-checkout.sh
+  mkdir -p "$ROOT/node_modules/@jenga-ai/agent/scripts"
+  resolve_src node_modules/@jenga-ai/agent/scripts/only-in-checkout.sh
+  assert_rejected "does not exist or is not a regular file"
+}
+
+@test "fallback: a dangling package-directory symlink counts as present and disables the fallback" {
+  make_source_layout
+  make_script scripts/step.sh
+  mkdir -p "$ROOT/node_modules/@jenga-ai"
+  ln -s "$BATS_TEST_TMPDIR/nowhere" "$ROOT/node_modules/@jenga-ai/agent"
+  resolve_src node_modules/@jenga-ai/agent/scripts/step.sh
+  assert_rejected "does not exist or is not a regular file"
+}
+
+@test "fallback: does not apply when the anchor is not the checkout the resolver lives in" {
+  make_source_layout
+  make_script scripts/step.sh
+  local other="$BATS_TEST_TMPDIR/other"
+  make_tree "$other" project
+  mkdir -p "$other/scripts"
+  printf '#!/bin/sh\nexit 0\n' > "$other/scripts/step.sh"
+  chmod +x "$other/scripts/step.sh"
+  resolve_src --anchor "$other" node_modules/@jenga-ai/agent/scripts/step.sh
+  assert_rejected "does not exist or is not a regular file"
+}
+
+@test "fallback: does not apply for the repository's own resolver anchored at a fixture project" {
+  make_script scripts/step.sh
+  resolve node_modules/@jenga-ai/agent/scripts/step.sh
+  assert_rejected "does not exist or is not a regular file"
+}
+
+@test "fallback: a prefixed path outside the allow-list is still rejected (templates/, project/, skills/<name>/other/)" {
+  make_source_layout
+  make_script templates/x.sh
+  make_script project/data/v.sh
+  make_script skills/demo/other/y.sh
+  make_script elsewhere/z.sh
+  mkdir -p "$ROOT/skills/demo/scripts"
+  local bad
+  for bad in templates/x.sh project/data/v.sh skills/demo/other/y.sh elsewhere/z.sh scripts skills/demo/scripts; do
+    resolve_src "node_modules/@jenga-ai/agent/$bad"
+    assert_rejected "outside the allow-listed script roots" || { echo "case: [$bad]"; return 1; }
+  done
+}
+
+@test "fallback: a symlink that escapes the roots is still rejected under the fallback" {
+  make_source_layout
+  make_script elsewhere/evil.sh
+  ln -s ../elsewhere/evil.sh "$ROOT/scripts/evil.sh"
+  resolve_src node_modules/@jenga-ai/agent/scripts/evil.sh
+  assert_rejected "outside the allow-listed script roots"
+}
+
+@test "fallback: absolute, .. and metacharacter rejections still come first for a prefixed command" {
+  make_source_layout
+  make_script scripts/step.sh
+  resolve_src "node_modules/@jenga-ai/agent/../../scripts/step.sh"
+  assert_rejected "absolute paths and '..' segments"
+  resolve_src "node_modules/@jenga-ai/agent/scripts/step.sh;ls"
+  assert_rejected "single path token"
+  resolve_src "node_modules/@jenga-ai/agent/"
+  assert_rejected "does not exist or is not a regular file"
+}
+
+@test "fallback: a non-executable remapped file is still rejected" {
+  make_source_layout
+  make_script scripts/plain.sh
+  chmod 644 "$ROOT/scripts/plain.sh"
+  resolve_src node_modules/@jenga-ai/agent/scripts/plain.sh
+  assert_rejected "not executable"
+}
+
+@test "fallback: the real repository resolves the shipped cleanup-session wrapper command" {
+  [ -x "$REPO_ROOT/scripts/cleanup-session-step.sh" ]
+  run --separate-stderr env JENGA_PROJECT_ROOT="$REPO_ROOT" "$BASH_BIN" "$SCRIPT" node_modules/@jenga-ai/agent/scripts/cleanup-session-step.sh
+  [ "$status" -eq 0 ] || { echo "stderr=[$stderr]"; return 1; }
+  [ "$output" = "$(cd -P "$REPO_ROOT" && pwd -P)/scripts/cleanup-session-step.sh" ]
+}
+
+@test "fallback: the resolver header documents it (conditions, no new root)" {
+  run grep -c -E '^# SOURCE-CHECKOUT FALLBACK' "$SCRIPT"
+  [ "$output" -eq 1 ]
+  run grep -E 'node_modules/@jenga-ai/agent/ ;|absent \(not a directory, not even a symlink\)|NO allow-listed root' "$SCRIPT"
+  [ "$(printf '%s\n' "$output" | wc -l | tr -d ' ')" -ge 3 ]
+}
