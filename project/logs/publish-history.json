@@ -1198,5 +1198,53 @@
     "dist_tag": "latest",
     "result": null,
     "reason": "approved outside this session (not observed); verified @jenga-ai/agent@5.3.0 is dist-tag latest on the npm registry after the stage was dispatched in run 45080758376"
+  },
+  {
+    "id": "4b2c2d66-c0b2-4873-b4c2-201cf88f6e7d",
+    "version": "v5.4.0",
+    "target": "npm-jenga",
+    "adapter": "npm-ci",
+    "timestamp": "2026-12-05T10:33:23Z",
+    "released_by": "Samwel Munga",
+    "release_notes_path": null,
+    "platform_state": "staged",
+    "git_tag": "v5.4.0",
+    "commit_sha": "78022fb7af658b772ac8e442bf6c237fe6c693ea",
+    "stage_id": "42045bb9-df8a-4f2c-bfb6-a05738603506",
+    "dist_tag": "latest",
+    "result": null,
+    "reason": "staged via direct gh workflow dispatch (run 47509919171); j.publish stage blocked by red public test gate"
+  },
+  {
+    "id": "6923a13e-c134-4853-8188-49bc48387651",
+    "version": "v5.4.0",
+    "target": "npm-jenga",
+    "adapter": "npm-ci",
+    "timestamp": "2026-12-05T10:36:30Z",
+    "released_by": "Samwel Munga",
+    "release_notes_path": null,
+    "platform_state": "stage_tested",
+    "git_tag": "v5.4.0",
+    "commit_sha": "78022fb7af658b772ac8e442bf6c237fe6c693ea",
+    "stage_id": "42045bb9-df8a-4f2c-bfb6-a05738603506",
+    "dist_tag": null,
+    "result": "fail",
+    "reason": "ST-Test: 8 passed, 1 failed (consumer npm test: 23 failed, 107 passed); download, shasum, install, rebuild and .jenga-version passed"
+  },
+  {
+    "id": "346648b6-e756-4653-9760-7810eb706cc8",
+    "version": "v5.4.0",
+    "target": "npm-jenga",
+    "adapter": "npm-ci",
+    "timestamp": "2026-12-05T11:11:33Z",
+    "released_by": "Samwel Munga",
+    "release_notes_path": null,
+    "platform_state": "approved",
+    "git_tag": "v5.4.0",
+    "commit_sha": "78022fb7af658b772ac8e442bf6c237fe6c693ea",
+    "stage_id": "42045bb9-df8a-4f2c-bfb6-a05738603506",
+    "dist_tag": "latest",
+    "result": null,
+    "reason": "approved by the user on the npm website (not observed); verified @jenga-ai/agent@5.4.0 is dist-tag latest on the registry with the staged shasum 5133fe2be2d379f290361ba89372ff9ffe3bbda1; approved despite a failed ST-Test consumer npm test (23 failed, same as v5.3.0)"
   }
 ]

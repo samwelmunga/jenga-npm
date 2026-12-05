@@ -47,6 +47,96 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - chore(publish): record v3.1.1 release notes and ledger entry (6a4efad)
 - chore(mirror): sync from private at fac03bb 2026-09-08T23:59:43Z (da2c517)
 
+## [v5.4.0] — 2026-12-05
+
+### Features
+- None
+
+### Bug Fixes
+- fix(E107): exempt resolve-compute-command.sh from the consumer-install path rule (fd069335f)
+- fix(E107,E44): sync tester.md mirrors, allow cleanup-session workflow and count jobs descriptor in tests (2ea3eba77)
+
+### Other
+- chore(mirror-public): auto-reconcile version 5.3.0 and 3 ledger entries from public 74b2761 (df1b33742)
+- chore(self-sync): mirror jobs command and scripts into .claude/.agents (E107) (2a00178a6)
+- chore(self-sync): mirror generalised stalled wait-loop detection (E44_S15) (f9a30263d)
+- task(E44_S15_T03): give the five scratchpad-less unit rows a scratchpad path so the classifier lists them (f32889acb)
+- task(E44_S15_T03): iterate the grammar probes from an array so the classifier never inherits the loop's stdin (7fe5569a3)
+- task(E44_S15_T03): document the stalled wait-loop grammar, platform notes, known limits and a manual reproduction recipe (ac37ff0d4)
+- task(E44_S15_T03): tests for the generalised stalled wait-loop detection (d524e1b32)
+- task(E44_S15_T02): portable scratchpad root, explicit bsd/procps pgrep models, while loops reapable only when proven stalled (df629cdf9)
+- task(E44_S15_T01): generalise the until/while condition grammar in scratchpad-loops.sh (9a3589d66)
+- chore(E44_S14_T03): trivial fix — make the liveness retry in j-reap.bats case 2 errexit-safe (8e7da0d47)
+- chore(E44_S14_T03): trivial fix — wait for the orphan fixture loop's first evaluation before ending its matcher (3f4e08ac7)
+- task(E44_S14_T03): document the live-session reversal for proven-stalled wait loops (9c5dc8b6e)
+- task(E44_S14_T03): real-process and parser tests for stalled wait-loop reaping (22daaf0c0)
+- task(E44_S14_T02): marked notice and scratchpad_loop_stalled_reaped event for stalled wait loops in reap.sh (24a3119b0)
+- task(E44_S14_T01): classify self-matching wait loops in scratchpad-loops.sh (fd4d089d3)
+- chore(E107): add jenga jobs story E107_S06 and re-close epic E107 (c4aa386ff)
+- test(E107_S06): config-command jobs case compares entries before and after a set (096d60f48)
+- task(E107_S06_T04): case 3c asserts no mutating stub call (the wizard's status step makes a read-only launchctl print) (3959ab58c)
+- task(E107_S06_T07): count scripts/workflow shell scripts recursively in the tarball check (9f5dc59de)
+- task(E107_S06_T04): add tests/jobs-command.bats for the jenga jobs wizard with an anti-vacuity probe (103931f6e)
+- task(E107_S06_T07): add jenga jobs consumer-install and package-contents suite, record unverified limits (e428729f7)
+- task(E107_S06_T06): document jenga jobs (Guided setup section, CLAUDE.md, README.md) (58ba904dd)
+- task(E107_S06_T05): add tests/doctor-jobs-hint.bats for the jenga doctor jobs hint (965a2276d)
+- task(E107_S06_T02): add the jenga jobs wizard (entry offer, installer hand-off, no-terminal path) (0e3c93edc)
+- task(E107_S06_T03): add read-only jobs hint to jenga doctor (7f907906a)
+- task(E107_S06_T01): add jenga jobs read-only core, status, --dry-run and dispatch (2ebbbb950)
+- chore(E107): close recurring-jobs epic and E44_S13 on the board (60d05acbb)
+- task(E107_S04_T03): document the cleanup-session job and update the jobs default test (61ab762ed)
+- task(E107_S04_T03): add the cleanup-session end-to-end tick test (b725eca33)
+- task(E107_S04_T03): add the cleanup-session entry to project/configs/jobs.json (47532ab83)
+- task(E107_S04_T03): resolve consumer-prefixed compute commands in the source checkout (a5353667e)
+- task(E107_S03_T04): author project/documentation/recurring-jobs.md (7c51a802f)
+- task(E107_S03_T03): add tests/jobs-install.bats with stub launchctl/crontab and an anti-vacuity probe (2403b4c93)
+- task(E107_S03_T02): add the cron backend and platform selection to jobs-install.sh (9cf207f8f)
+- task(E107_S04_T02): add the cleanup-session playbook (a102ed736)
+- task(E107_S02_T03): add tests/jobs-tick.bats with a lock-disabled overlap probe (c3c33adf9)
+- task(E107_S04_T01): add the builtin cleanup-session workflow and its step wrapper (dd6d7fefa)
+- task(E107_S03_T01): add jobs-install.sh with the launchd backend (dry-run, typed-yes install, uninstall, status) (087aac08a)
+- task(E107_S02_T02): fix watcher race that could mark a finished entry as timed out; add execution summary (a640ffb15)
+- task(E107_S02_T02): run due entries in jobs-tick.sh with timeout, process-group kill and isolation (f86005efc)
+- chore(self-sync): mirror E44_S13, E107_S01 and E107_S05 deliverables (2f24f8b24)
+- task(E107_S02_T01): add scripts/jobs-tick.sh core (counters, non-blocking lock, dry-run, tick event) (6fa50598c)
+- task(E107_S01_T04): add tests/jobs-registry.bats for the jobs validator and entry tool (0c024d458)
+- task(E107_S05_T03): keep the live fixture process alive for the whole run (4deb5ad9a)
+- task(E107_S01_T03): add jobs-entry.sh, the validated jobs registry entry tool (f2e51f454)
+- task(E44_S13_T03): make kill_fixtures tolerate an already-gone pid under errexit (2d6795a16)
+- task(E107_S01_T02): add validate-jobs.sh, the jobs registry validator (5626dd8e2)
+- task(E44_S13_T03): document j.reap scratchpad mode and add tests/j-reap-scratchpad.bats with an anti-vacuity probe (d44876232)
+- task(E107_S05_T03): add tidy-auto-safe.bats with retained-entry cases and anti-vacuity probe (7cf46f66a)
+- task(E107_S01_T01): fix stale test expectations after registering jobs (d3899750a)
+- task(E44_S13_T02): add --scratchpad mode to reap.sh and extend the process_reap event (d006373d9)
+- task(E107_S05_T02): add auto-safe.sh, the unattended j.tidy --auto-safe entry point (d3320d19e)
+- task(E107_S01_T01): add execution summary and fix e2e test titles (52a048f33)
+- task(E107_S01_T01): add jobs registry default, project instance, tick_minutes descriptor and README section (25b4baeb6)
+- task(E44_S13_T01): add execution summary and executable bit (1b3efef84)
+- task(E44_S13_T01): add scratchpad-loops.sh, the read-only scratchpad wait-loop classifier (338b13b43)
+- task(E107_S05_T01): add execution summary; avoid unresolved script path in SKILL.md (d9f4f4233)
+- task(E107_S05_T01): record the reversal of the E56_S06 unwatched-deletion non-goal (c81f51512)
+- chore(board): roll up E44 to Passed with remarks after E44_S12, consume its story_rollup trigger (2dbde0e42)
+- task(E44_S12_T05): make the probe's expected-failure capture errexit-safe (1badb1bd4)
+- task(E44_S12_T05): add tests/j-reap.bats with safety cases and anti-vacuity probe (41efbee1f)
+- task(E44_S12_T04): wire j.reap into Tester post-status step, j.close-task and j.check-in F2 (cea44dfe4)
+- task(E44_S12_T03): add j.reap SKILL.md and register it in CLAUDE.md (3ae3cd9dd)
+- task(E44_S12_T02): add j-reap reap.sh termination ladder, report-only default and process_reap event (639be1237)
+- task(E44_S12_T01): add j-reap classify.sh process-residue classifier (9d61aa0e1)
+
+### Completed tasks
+- E44_S12_T02 — Implement reap.sh, graceful termination with a report-only default and one event per reap
+- E44_S14_T03 — Test self-matching-wait reaping with real processes and document the reversal
+- E99_S01_T10 — "Update the j-smoke-test SKILL.md and the execution-phase documentation to the implemented behaviour"
+- E107_S01_T04 — Add tests/jobs-registry.bats for the validator and the entry tool
+- E107_S03_T03 — Add tests/jobs-install.bats with stubbed launchctl and crontab and an anti-vacuity probe
+- E107_S03_T04 — Author project/documentation/recurring-jobs.md
+- E107_S06_T02 — "Implement the jenga jobs wizard: cleanup-session entry offer and trigger install handoff"
+- E107_S06_T03 — Add a read-only advisory hint to jenga doctor when jobs exist but no trigger is installed
+- E107_S06_T04 — Add tests/jobs-command.bats for the wizard with an anti-vacuity probe
+- E107_S06_T05 — Add tests/doctor-jobs-hint.bats for the jenga doctor advisory hint
+- E107_S06_T06 — Document jenga jobs in recurring-jobs.md, CLAUDE.md and README.md
+
+
 ## [v3.1.1] — 2026-09-08
 
 ### Features
